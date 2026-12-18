@@ -1,4 +1,3 @@
-
 package com.tapchallenge.game
 
 import android.app.Activity
@@ -18,7 +17,7 @@ class MainActivity : Activity() {
     private val interstitialId = "ca-app-pub-3940256099942544/1033173712"
 
     private var interstitial: InterstitialAd? = null
-    private lateinit var adView: AdView
+    private var adView: AdView? = null
     private lateinit var scoreText: TextView
     private lateinit var timeText: TextView
     private lateinit var tapButton: Button
@@ -31,7 +30,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         buildScreen()
+
         MobileAds.initialize(this) {
             runOnUiThread {
                 loadBanner()
@@ -99,34 +100,45 @@ class MainActivity : Activity() {
 
         root.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
 
-        adView = AdView(this).apply {
-            adUnitId = bannerId
-            setAdSize(AdSize.BANNER)
-        }
-        root.addView(adView)
-
         setContentView(root)
     }
 
     private fun loadBanner() {
-        adView.loadAd(AdRequest.Builder().build())
+        try {
+            val banner = AdView(this)
+            banner.adUnitId = bannerId
+            banner.setAdSize(AdSize.BANNER)
+            adView = banner
+
+            val root = findViewById<LinearLayout>(android.R.id.content)
+                .getChildAt(0) as LinearLayout
+
+            root.addView(banner)
+            banner.loadAd(AdRequest.Builder().build())
+        } catch (e: Exception) {
+            adView = null
+        }
     }
 
     private fun loadInterstitial() {
-        InterstitialAd.load(
-            this,
-            interstitialId,
-            AdRequest.Builder().build(),
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(ad: InterstitialAd) {
-                    interstitial = ad
-                }
+        try {
+            InterstitialAd.load(
+                this,
+                interstitialId,
+                AdRequest.Builder().build(),
+                object : InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: InterstitialAd) {
+                        interstitial = ad
+                    }
 
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    interstitial = null
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        interstitial = null
+                    }
                 }
-            }
-        )
+            )
+        } catch (e: Exception) {
+            interstitial = null
+        }
     }
 
     private fun startRound() {
@@ -149,6 +161,7 @@ class MainActivity : Activity() {
                 startButton.isEnabled = true
                 startButton.text = "PLAY AGAIN"
                 timeText.text = "TIME  0"
+
                 Toast.makeText(
                     this@MainActivity,
                     "Your score: $score",
@@ -156,30 +169,32 @@ class MainActivity : Activity() {
                 ).show()
 
                 rounds++
+
                 if (rounds % 2 == 0 && interstitial != null) {
-                    interstitial?.show(this@MainActivity)
+                    val ad = interstitial
                     interstitial = null
-                    loadInterstitial()
-                } else if (interstitial == null) {
-                    loadInterstitial()
+                    ad?.show(this@MainActivity)
                 }
+
+                loadInterstitial()
             }
         }.start()
     }
 
     override fun onPause() {
-        if (::adView.isInitialized) adView.pause()
+        adView?.pause()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::adView.isInitialized) adView.resume()
+        adView?.resume()
     }
 
     override fun onDestroy() {
         timer?.cancel()
-        if (::adView.isInitialized) adView.destroy()
+        adView?.destroy()
+        adView = null
         super.onDestroy()
     }
 }
